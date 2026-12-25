@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The browser itself blocks every outside request this page could make. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Try to approve your own work | finagent-os</title>
+<meta name="description" content="A playable simulation of the finagent-os approval control: the account that starts a run cannot approve it, and a critical run needs two others.">
+<meta property="og:title" content="Try to approve your own work">
+<meta property="og:description" content="The account that starts a crypto reserve run cannot approve it. Try it: a simulation of the finagent-os approval control.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rz-logic.github.io/finagent-os/">
+<meta property="og:image" content="https://rz-logic.github.io/finagent-os/share.png">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="Try to approve your own work. One account starts the run, two others have to approve it. Aisha, who started it, is refused.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://rz-logic.github.io/finagent-os/">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0F0E0D" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F0EDE6" media="(prefers-color-scheme: light)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14.5' fill='none' stroke='%23D9573F' stroke-opacity='.5' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23D9573F' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='3.3' fill='%23D9573F'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #F0EDE6; --surface: #F7F5F0; --raised: #FCFBF8;
+  --text: #1A1816; --soft: #47433C; --mute: #675F58;
+  --ember: #C94026; --ember-text: #A8361F;
+  --hair: rgba(26, 24, 22, .16); --hair2: rgba(26, 24, 22, .28); --flash: rgba(201, 64, 38, .1);
+  --mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono', Menlo, monospace;
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F0E0D; --surface: #171614; --raised: #1F1D1A;
+    --text: #ECEBE7; --soft: #B4B1AB; --mute: #8F8C86;
+    --ember: #D9573F; --ember-text: #E0694F;
+    --hair: rgba(236, 235, 231, .1); --hair2: rgba(236, 235, 231, .22); --flash: rgba(217, 87, 63, .14);
+  }
+}
+
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--soft); font: 400 1rem/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+p { text-wrap: pretty; }
+a { color: var(--text); text-decoration-color: var(--mute); text-underline-offset: .2em; }
+a:hover { text-decoration-color: var(--ember); }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 3px; }
+.cap { font: 500 .6875rem/1.35 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--mute); }
+.wrap { max-width: 77rem; margin: 0 auto; padding: 0 1.75rem; }
+
+/* ---- Top ---- */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.4rem 0 0; }
+.brand { display: inline-flex; align-items: center; gap: .55rem; font: 500 1rem/1 var(--mono); text-decoration: none; }
+.brand:hover { text-decoration: underline; text-decoration-color: var(--ember); }
+.brand svg { width: 1.5rem; height: 1.5rem; }
+h1 { margin-top: 1.7rem; font: 400 clamp(1.95rem, 1.35rem + 2.5vw, 2.85rem)/1.12 var(--serif); letter-spacing: -.012em; color: var(--text); text-wrap: balance; }
+h1 em { color: var(--ember-text); }
+.lead { max-width: 49rem; margin-top: .8rem; font-size: 1.0625rem; line-height: 1.55; }
+.sim { margin-top: .55rem; font-size: .875rem; color: var(--mute); }
+.sim b { font-weight: 600; color: var(--soft); }
+
+/* ---- The board: balances, decision, ledger ---- */
+.board {
+  position: relative; isolation: isolate; display: grid; align-items: start;
+  grid-template-columns: 21rem 2.85rem minmax(0, 1fr) 2.2rem 21.5rem;
+  margin-top: 1.6rem; padding-top: 1.5rem; border-top: 1px solid var(--hair);
+}
+.balances { grid-column: 1; }
+.card { grid-column: 3; }
+.ledger { grid-column: 5; }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; pointer-events: none; }
+.wires path { fill: none; stroke-linecap: round; }
+
+/* Balances */
+table { width: 100%; border-collapse: collapse; margin-top: .55rem; font: 400 .75rem/1.35 var(--mono); font-variant-numeric: tabular-nums; }
+thead th { padding: .3rem 0; font: 400 .75rem/1.3 var(--sans); color: var(--mute); text-align: right; }
+thead th:first-child, tbody th { text-align: left; }
+tbody th { font-weight: 500; }
+tbody td { text-align: right; }
+.coin > * { padding: .56rem 0 .5rem; border-top: 1px solid var(--hair); }
+thead th + th, .coin td { padding-left: .5rem; }
+.coin.has-why > * { padding-bottom: .1rem; }
+.why td { padding: 0 0 .56rem; text-align: left; font: 400 .8125rem/1.35 var(--sans); color: var(--mute); }
+.escalated th, .escalated .pct { color: var(--ember-text); }
+.escalated .num { color: var(--text); }
+.escalated + .why td { color: var(--ember-text); }
+.balances .pct, thead th:last-child { position: relative; padding-right: 1.3rem; }
+.node { position: absolute; right: 0; top: .66rem; width: .75rem; height: .75rem; }
+.node path { fill: none; stroke: var(--mute); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.node circle { fill: var(--ember); stroke: var(--ember); stroke-width: 1.3; }
+.balances .note { padding-top: .7rem; border-top: 1px solid var(--hair); }
+
+/* Decision card */
+.card { padding: 1.25rem 1.35rem 1rem; background: var(--surface); border: 1px solid var(--hair2); border-radius: 6px; }
+.card > * { position: relative; z-index: 2; }
+.failed { display: none; }
+.decide { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); column-gap: 3.4rem; }
+.decide .cap { min-height: 1rem; }
+.gate { position: relative; margin-top: .55rem; }
+.gate svg { position: absolute; left: 50%; top: 50%; width: 4.5rem; height: 4.5rem; margin: -2.25rem; overflow: visible; }
+.gate p { position: absolute; left: -.75rem; right: -.75rem; top: calc(50% + 2.45rem); text-align: center; font-size: .8125rem; line-height: 1.35; }
+.gate b { display: block; font: 600 .6875rem/1.5 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--text); }
+.held .gate b { color: var(--ember-text); }
+.gate circle, .gate path { fill: none; }
+.gate .half { stroke: var(--ember); stroke-width: 1.4; opacity: .42; }
+.gate .half.on { stroke: var(--text); stroke-width: 2.6; opacity: 1; }
+.gate .ring { fill: var(--surface); stroke: var(--ember); stroke-width: 1.6; }
+.gate .dot { fill: var(--ember); }
+.gate .no { stroke: var(--ember); stroke-width: 2; stroke-linecap: round; display: none; }
+.approved .gate .ring { stroke: var(--text); }
+.approved .gate .dot { fill: var(--text); }
+.rejected .gate .dot { display: none; }
+.rejected .gate .no { display: inline; }
+.rejected .gate .half { opacity: .25; }
+
+.people { display: grid; row-gap: .3rem; margin-top: .55rem; }
+.who { position: relative; display: block; cursor: pointer; }
+.who input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.row { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; align-content: center; align-items: baseline; column-gap: .7rem; min-height: 3.4rem; padding: .4rem .75rem .4rem .6rem; border: 1px solid transparent; border-radius: 5px; }
+.glyph { grid-area: 1 / 1 / 3 / 2; align-self: center; width: 1.25rem; height: 1.25rem; }
+.text, .stand { display: contents; }
+.glyph circle { fill: none; stroke: var(--mute); stroke-width: 1.5; }
+.glyph .pip { stroke: none; fill: transparent; }
+.name { grid-area: 1 / 2; font: 500 .9375rem/1.25 var(--mono); color: var(--text); }
+.role { grid-area: 2 / 2 / 3 / -1; font-size: .8125rem; line-height: 1.35; color: var(--mute); }
+.stand span { grid-area: 2 / 2 / 3 / -1; justify-self: end; font-size: .8125rem; line-height: 1.35; color: var(--soft); }
+.stand b { grid-area: 1 / 3; justify-self: end; font: 600 .6875rem/1.25 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--text); }
+.stand.bad b { color: var(--ember-text); }
+.who input:checked + .row { background: var(--raised); border-color: var(--hair2); }
+.who input:checked + .row .glyph circle { stroke: var(--text); }
+.who input:checked + .row .glyph .pip { stroke: none; fill: var(--text); }
+.who input:focus-visible + .row { outline: 2px solid var(--ember); outline-offset: 2px; }
+
+.acts { display: grid; grid-template-columns: 1fr 1fr auto; gap: .6rem; margin-top: 1rem; }
+button { height: 3rem; padding: 0 1rem; border: 1px solid var(--mute); border-radius: 5px; background: transparent; color: var(--text); font: 600 .9375rem/1 var(--sans); cursor: pointer; }
+.solid { background: var(--text); border-color: var(--text); color: var(--bg); }
+.quiet { border-color: transparent; color: var(--soft); font-weight: 400; text-decoration: underline; text-decoration-color: var(--mute); text-underline-offset: .22em; }
+button:active { transform: translateY(1px); }
+
+.answer { min-height: 12.9rem; margin-top: 1.05rem; padding-top: 1rem; border-top: 1px solid var(--hair); }
+.verdict { display: flex; align-items: center; gap: .5rem; font: 600 .75rem/1.3 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--text); }
+.verdict svg { flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.bad .verdict { color: var(--ember-text); }
+.wait .verdict { color: var(--mute); }
+.answer h2 { margin-top: .4rem; font: 400 1.375rem/1.25 var(--serif); letter-spacing: -.005em; color: var(--text); text-wrap: balance; }
+.answer .body { margin-top: .45rem; font-size: .9375rem; line-height: 1.5; }
+.answer .next { margin-top: .35rem; font-size: .9375rem; line-height: 1.5; color: var(--text); font-weight: 600; }
+.answer ul { padding-left: 1.1rem; font-size: .9375rem; line-height: 1.5; }
+.answer li::marker { color: var(--mute); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.code { margin-top: .55rem; font: 400 .75rem/1.4 var(--mono); color: var(--mute); }
+
+.rule { margin-top: .7rem; font-size: .875rem; }
+.rule summary { width: fit-content; padding: .3rem 0; color: var(--soft); cursor: pointer; }
+.rule summary:hover { color: var(--text); }
+.rule.off { visibility: hidden; }
+.rule p { margin-top: .3rem; }
+pre { margin: .55rem 0; padding: .7rem .8rem; background: var(--bg); border: 1px solid var(--hair); border-radius: 4px; color: var(--text); font: 400 .75rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre span { display: block; padding-left: calc(var(--in) * 1ch + 2ch); text-indent: -2ch; }
+
+/* Ledger */
+.head { display: flex; justify-content: space-between; gap: 1rem; }
+.head span { flex: none; }
+ol { list-style: none; padding: 0; margin-top: .55rem; font: 400 .7813rem/1.35 var(--mono); }
+#rows { min-height: 20.8rem; font-size: .75rem; }
+#rows li { position: relative; display: flex; align-items: baseline; gap: .6rem; min-height: 1.6rem; padding-top: .22rem; }
+#rows .n { color: var(--mute); }
+#rows .w { flex: 1 0 auto; }
+#rows .c, #tries .c { font-size: .6563rem; text-align: right; color: var(--mute); }
+#rows .hot .w { color: var(--ember-text); }
+#rows .late .w { color: var(--text); font-weight: 500; }
+#rows .open { color: var(--mute); font-family: var(--sans); font-size: .8125rem; }
+#rows .open .n { font: 400 .75rem/1 var(--mono); }
+.whole { white-space: nowrap; }
+#rows .pair::before { content: ""; position: absolute; left: -.8rem; top: .6rem; width: .4rem; height: 100%; border: solid var(--mute); border-width: 1px 0 1px 1px; }
+#ledger-note { min-height: 2.9em; }
+.note { font-size: .8125rem; line-height: 1.45; color: var(--mute); }
+.tries { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--hair); }
+#tries { min-height: 6.6rem; }
+#tries li > :first-child { flex: none; }
+#tries li { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; padding: .12rem 0; }
+#tries .none { font: 400 .8125rem/1.45 var(--sans); color: var(--mute); }
+
+/* ---- What is real, what is not ---- */
+.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.9rem 3.6rem; margin-top: 2.4rem; padding-top: 1.7rem; border-top: 1px solid var(--hair); font-size: .9375rem; }
+.notes h2 { font: 400 1.1875rem/1.3 var(--serif); color: var(--text); }
+.notes p { margin-top: .45rem; }
+.notes a + a { margin-left: 1.4rem; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; margin-top: 2.2rem; padding: 1.2rem 0 2.2rem; border-top: 1px solid var(--hair); font-size: .875rem; }
+
+@media (hover: hover) {
+  .who:hover .row { background: var(--raised); }
+  button:hover { border-color: var(--text); }
+  .solid:hover { opacity: .88; }
+  .quiet:hover { border-color: transparent; color: var(--text); }
+}
+
+@media (min-width: 52.01rem) and (max-height: 48rem) {
+  .top { padding-top: .9rem; }
+  h1 { margin-top: 1rem; font-size: 2.3rem; }
+  .lead { margin-top: .5rem; }
+  .sim { margin-top: .35rem; }
+  .board { margin-top: 1rem; padding-top: 1.1rem; }
+}
+@media (max-width: 74.99rem) {
+  .board { grid-template-columns: 21rem 2.65rem minmax(0, 1fr); }
+  .ledger { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 3rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--hair); }
+  .tries { margin-top: 0; padding-top: 0; border-top: 0; }
+}
+@media (max-width: 52rem) {
+  .wrap { padding: 0 1rem; }
+  .top { padding-top: 1rem; }
+  .more { display: none; }
+  h1 { margin-top: 1.15rem; }
+  .lead { margin-top: .6rem; font-size: 1rem; line-height: 1.5; }
+  .board { display: flex; flex-direction: column; align-items: stretch; margin-top: 1.1rem; padding-top: 0; border-top: 0; }
+  .card { order: 1; padding: .9rem .95rem .8rem; }
+  .failed { display: block; margin-bottom: .8rem; padding-bottom: .7rem; border-bottom: 1px solid var(--hair); font-size: .8125rem; line-height: 1.35; color: var(--ember-text); }
+  .ledger { order: 2; display: block; margin-top: 1.8rem; padding: 0 .1rem; border-top: 0; }
+  .balances { order: 3; margin-top: 1.8rem; }
+  .decide { grid-template-columns: 3.9rem minmax(0, 1fr); column-gap: 2.1rem; }
+  .gate p { left: -.6rem; right: -.6rem; }
+  .row { padding: .35rem .6rem .35rem .5rem; min-height: 3.2rem; }
+  .answer { min-height: 14rem; }
+  .tries { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--hair); }
+  #tries { min-height: 0; }
+  #rows { min-height: 0; padding-left: .8rem; }
+  .notes { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+}
+
+@media (max-width: 22rem) {
+  .card { padding: .9rem .7rem .7rem; }
+  .decide { grid-template-columns: 3.4rem minmax(0, 1fr); column-gap: 1.6rem; }
+  .decide .cap { letter-spacing: .05em; }
+  .acts { gap: .4rem; }
+  button { padding: 0 .7rem; }
+  table, thead th { font-size: .6875rem; }
+  .coin { letter-spacing: -.03em; }
+  thead th + th, .coin td { padding-left: .3rem; }
+  .balances .pct, thead th:last-child { padding-right: 1.1rem; }
+  .balances { overflow-x: auto; }
+}
+/* Narrower still, in practice a phone width with the browser's text size turned up: one column. */
+@media (max-width: 19.9rem) {
+  .top { flex-wrap: wrap; }
+  .wires { display: none; }
+  .decide { grid-template-columns: minmax(0, 1fr); }
+  .gate { height: 8.6rem; margin-bottom: .8rem; }
+  .gate svg { top: 2.4rem; }
+  .gate p { top: 5rem; }
+  #h-people, .people { order: 1; }
+  .stand b, .stand span { grid-area: 3 / 2 / 4 / -1; }
+  .stand b { justify-self: start; }
+  .acts { grid-template-columns: 1fr 1fr; }
+  .acts button { padding: 0 .3rem; }
+  .quiet { grid-column: 1 / -1; }
+  thead th + th, .coin td { padding-left: .6rem; }
+  #rows li, #tries li { flex-wrap: wrap; row-gap: 0; padding: 0 0 .55rem; }
+  #rows .w { flex: 1 1 0; }
+  #tries li > :first-child { flex: 0 1 auto; }
+  #rows .c, #tries .c { flex: 0 0 100%; text-align: left; }
+}
+
+/* ---- Movement: decoration only, the result is on the page at once ---- */
+.pulse { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .held .gate .half:not(.on) { animation: beat 3.2s ease-in-out infinite; }
+  .pulse { stroke-dasharray: 16px 3000px; animation: go .3s linear both; }
+  .hit { animation: show .14s .26s both; }
+  .draw { stroke-dasharray: 1; animation: draw .3s linear both; }
+  .new .verdict, .new h2, .new .body, .new .next, .new .code { animation: land .28s .24s both; }
+  .stand.new > *, #tries .new { animation: show .2s .26s both; }
+  #rows .new { animation: row .9s .3s both; }
+  .gate .half, .gate .ring, .gate .dot { transition: stroke .2s .28s, fill .2s .28s, stroke-width .2s .28s, opacity .2s .28s; }
+}
+@keyframes beat { 50% { opacity: .85; } }
+@keyframes go { from { opacity: 1; stroke-dashoffset: 3032px; } 85% { opacity: 1; } to { opacity: 0; stroke-dashoffset: var(--end); } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes show { from { opacity: 0; } }
+@keyframes land { from { opacity: 0; transform: translateY(5px); } }
+@keyframes row { from { opacity: 0; background: var(--flash); } 35% { opacity: 1; background: var(--flash); } }
+@media (forced-colors: active) {
+  .who input:checked + .row { outline: 2px solid Highlight; }
+}
+</style>
+<noscript><style>.card, .ledger, .wires { display: none; }</style></noscript>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <a class="brand" href="https://github.com/RZ-Logic/finagent-os">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="11" stroke="var(--ember)" stroke-opacity=".5"/><circle cx="12" cy="12" r="5.6" stroke="var(--ember)" stroke-width="1.5"/><circle cx="12" cy="12" r="2.1" fill="var(--ember)"/></svg>finagent-os</a>
+  <span class="cap">Simulation<span class="more"> · Sample data</span></span>
+</header>
+
+<main>
+  <h1>Try to approve <em>your own work.</em></h1>
+  <p class="lead">Aisha ran a software agent that checks if a crypto exchange holds what it owes its clients. Two of seven coins failed critically, so the run is held for two approvals or one rejection. An approval says that someone else has reviewed the failures, not that they are fixed. You start as Aisha.</p>
+  <p class="sim"><b>This is a simulation.</b> The rules run in your browser on sample data, not connected to the live system.</p>
+
+  <noscript><p class="lead">The buttons need JavaScript, which is off. The rules and the evidence are in the <a href="https://github.com/RZ-Logic/finagent-os">finagent-os repo</a>.</p></noscript>
+
+  <div class="board held" id="board">
+    <svg class="wires" id="wires" aria-hidden="true"></svg>
+
+    <section class="balances" aria-labelledby="h-balances">
+      <h2 class="cap" id="h-balances">Held against owed</h2>
+      <table>
+        <thead><tr><th scope="col">Coin</th><th scope="col">Held</th><th scope="col">Owed</th><th scope="col">Covered</th></tr></thead>
+        <tbody>
+          <tr class="coin escalated has-why">
+            <th scope="row">ADA</th><td class="num">47,293,847</td><td class="num">−150,000</td>
+            <td class="pct">n/a<svg class="node" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5"/></svg></td>
+          </tr>
+          <tr class="why"><td colspan="4">Escalated: clients can’t be owed less than zero</td></tr>
+          <tr class="coin has-why">
+            <th scope="row">BTC</th><td class="num">167,690.25</td><td class="num">167,188.68</td>
+            <td class="pct">100.3%<svg class="node" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.8,6.5 L4.7,9.4 L10.2,3"/></svg></td>
+          </tr>
+          <tr class="why"><td colspan="4">Passed, but below BTC’s expected 105%: flagged</td></tr>
+          <tr class="coin">
+            <th scope="row">ETH</th><td class="num">2,884,112</td><td class="num">2,847,100</td>
+            <td class="pct">101.3%<svg class="node" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.8,6.5 L4.7,9.4 L10.2,3"/></svg></td>
+          </tr>
+          <tr class="coin escalated has-why">
+            <th scope="row">SOL</th><td class="num">8,740,000</td><td class="num">9,200,000</td>
+            <td class="pct">95.0%<svg class="node" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5"/></svg></td>
+          </tr>
+          <tr class="why"><td colspan="4">Escalated: 460,000 short</td></tr>
+          <tr class="coin">
+            <th scope="row">USDC</th><td class="num">891,723,456</td><td class="num">891,723,456</td>
+            <td class="pct">100.0%<svg class="node" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.8,6.5 L4.7,9.4 L10.2,3"/></svg></td>
+          </tr>
+          <tr class="coin">
+            <th scope="row">USDT</th><td class="num">1,234,567,890.50</td><td class="num">1,234,500,000</td>
+            <td class="pct">100.0%<svg class="node" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.8,6.5 L4.7,9.4 L10.2,3"/></svg></td>
+          </tr>
+          <tr class="coin">
+            <th scope="row">XRP</th><td class="num">128,265,000</td><td class="num">127,500,000</td>
+            <td class="pct">100.6%<svg class="node" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.8,6.5 L4.7,9.4 L10.2,3"/></svg></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">Escalated: a person must decide, not the software. Below 100%, the exchange could not give every client their coins back.</p>
+    </section>
+
+    <section class="card" aria-label="Decide on the run">
+      <p class="failed">Failed: ADA owed below zero, SOL 460,000 short</p>
+      <div class="decide">
+        <span class="cap">Checkpoint</span>
+        <span class="cap" id="h-people">Choose a demo account</span>
+        <div class="gate">
+          <svg viewBox="0 0 72 72" id="mark" aria-hidden="true">
+            <path class="half" d="M12.4,27.4 A25,25 0 0 1 59.6,27.4"/><path class="half" d="M59.6,44.6 A25,25 0 0 1 12.4,44.6"/>
+            <circle class="ring" cx="36" cy="36" r="12.5"/><circle class="dot" cx="36" cy="36" r="4.5"/><path class="no" d="M31.6,31.6 L40.4,40.4 M40.4,31.6 L31.6,40.4"/>
+          </svg>
+          <p id="state"></p>
+        </div>
+        <div class="people" role="radiogroup" aria-labelledby="h-people">
+          <label class="who">
+            <input type="radio" name="who" value="aisha" autocomplete="off" checked>
+            <span class="row">
+              <svg class="glyph" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><circle class="pip" cx="10" cy="10" r="3.2"/></svg>
+              <span class="text"><span class="name">Aisha</span> <span class="role">started this run</span></span>
+              <span class="stand" id="s-aisha"></span>
+            </span>
+          </label>
+          <label class="who">
+            <input type="radio" name="who" value="sarah" autocomplete="off">
+            <span class="row">
+              <svg class="glyph" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><circle class="pip" cx="10" cy="10" r="3.2"/></svg>
+              <span class="text"><span class="name">Sarah</span> <span class="role">controller</span></span>
+              <span class="stand" id="s-sarah"></span>
+            </span>
+          </label>
+          <label class="who">
+            <input type="radio" name="who" value="marcus" autocomplete="off">
+            <span class="row">
+              <svg class="glyph" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><circle class="pip" cx="10" cy="10" r="3.2"/></svg>
+              <span class="text"><span class="name">Marcus</span> <span class="role">CFO</span></span>
+              <span class="stand" id="s-marcus"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <div class="acts">
+        <button type="button" id="approve" class="solid">Approve</button>
+        <button type="button" id="reject">Reject</button>
+        <button type="button" id="reset" class="quiet">Reset</button>
+      </div>
+      <div class="answer">
+        <div class="wait" id="idle">
+          <p class="verdict"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke-dasharray="2.2 2.6"/></svg>No decision yet</p>
+          <h2>Go on, press Approve.</h2>
+          <p class="body" id="signed-in"></p>
+          <p class="body">Then try:</p>
+          <ul><li>the same account twice</li><li>a rejection after one approval</li><li>any button once the run is closed</li></ul>
+        </div>
+        <div id="answer" role="status" aria-atomic="true"></div>
+      </div>
+      <details class="rule" id="rule">
+        <summary>The database rule behind this answer</summary>
+        <div id="rule-body"></div>
+      </details>
+    </section>
+
+    <section class="ledger" aria-labelledby="h-ledger">
+      <div>
+        <div class="head"><h2 class="cap" id="h-ledger">Run ledger, append-only</h2><span class="cap" id="count"></span></div>
+        <ol id="rows"></ol>
+        <p class="note" id="ledger-note"></p>
+      </div>
+      <div class="tries">
+        <div class="head"><h2 class="cap" id="h-tries">Refused attempts, kept separately</h2><span class="cap" id="try-count"></span></div>
+        <ol id="tries"></ol>
+      </div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <section>
+      <h2>The real run</h2>
+      <p>The live system ran this check on the same sample balances on 9 November 2026 (UTC). Aisha was refused, Sarah and then Marcus approved, and the run ledger ended at 13 rows. One person signed in as each account in turn, so it proves separate accounts, not separate people.</p>
+      <p><a href="https://github.com/RZ-Logic/finagent-os/blob/main/docs/evidence/cutover-2026-11-09.md">Read the evidence file, the author’s own record</a></p>
+    </section>
+    <section>
+      <h2>Where AI stops</h2>
+      <p>The agent follows fixed rules, with no AI model in it. AI assistants can connect to the system, but their tools only read the records or start a run under a named person’s account. No tool approves, rejects or edits. The limits: an AI given an approver’s login could decide as that person, and one given control of the database could get round the rules.</p>
+      <p><a href="https://github.com/RZ-Logic/finagent-os#-the-mcp-self-audit-apr-25-2026">What happened when an AI model was asked to approve (version 1, April 2026)</a></p>
+    </section>
+    <section>
+      <h2>This page</h2>
+      <p>The system’s main approval rules, rewritten to run in your browser. The page sends nothing and stores nothing; GitHub, its host, logs visits. Tested against the repo’s own database code: every sequence of up to four presses, 1,554 in all, gives the same answer and the same ledger events.</p>
+      <p><a href="https://github.com/RZ-Logic/finagent-os/tree/main/approval-demo">This page’s code and tests</a> <a href="https://github.com/RZ-Logic/finagent-os">The whole repo</a></p>
+    </section>
+    <section>
+      <h2>Left out</h2>
+      <p>Sign-in, the approver’s note, the 24-hour deadline, two people deciding at the same moment, the checks on who gave an approver that role, what happens if an account, a role or the agent is switched off midway, and the last check that the ledger is complete. Job titles are labels only: any two eligible approvers would count.</p>
+      <p>On the live approval page Aisha gets no Approve or Reject button for this run, and the database refuses the request if it is sent anyway. The buttons are here so you can see that refusal.</p>
+      <p><a href="https://github.com/RZ-Logic/finagent-os/blob/main/docs/adr/0004-dual-approval-enforced.md">Why two approvals</a> <a href="https://github.com/RZ-Logic/finagent-os#-known-limitations">Known limits of the system</a></p>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>Built by <a href="https://github.com/RZ-Logic">Rizwan Ahmed, ACCA</a></span>
+  <span>Sample balances, demo accounts, no real clients or coins</span>
+</footer>
+
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- the rules
+// The checks a visitor can run into here, in the order fao_hitl_decide makes them.
+// It makes more (see "Left out" on the page):
+// supabase/migrations/20261107_0019_dual_approval_rpcs.sql
+const STARTED_BY = 'aisha', APPROVERS = ['sarah', 'marcus'], NEEDED = 2;
+const NAME = { aisha: 'Aisha', sarah: 'Sarah', marcus: 'Marcus' };
+
+// The ten rows a held run has once its Slack notice is out, in the order they are written.
+const HELD = [
+  { event: 'STARTED', words: 'Run started by Aisha' },
+  ...['ADA', 'BTC', 'ETH', 'SOL', 'USDC', 'USDT', 'XRP'].map((coin) => {
+    const bad = coin === 'ADA' || coin === 'SOL';
+    return { event: 'ASSET_RECONCILED', words: `${coin} checked, ${bad ? 'escalated' : 'passed'}`, hot: bad };
+  }),
+  { event: 'HITL_REQUESTED', words: 'Two approvals requested' },
+  { event: 'NOTIFICATION_SENT', words: 'Slack notice sent' },
+];
+
+let run;
+const fresh = () => ({ approvals: [], decision: null, decidedBy: null, ledger: [...HELD], journal: [], refused: new Set() });
+
+function decide(who, action) {
+  if (run.decision) return refuse(who, action, 'ALREADY_DECIDED');
+  if (who === STARTED_BY) return refuse(who, action, 'SOD_SELF_APPROVAL');
+  if (action === 'reject') return close(who, 'REJECTED');
+  if (run.approvals.includes(who)) return refuse(who, action, 'ALREADY_APPROVED');
+  run.approvals.push(who);
+  if (run.approvals.length < NEEDED) {
+    run.ledger.push({ event: 'HITL_APPROVAL_RECORDED', words: `${NAME[who]} approved, 1 of 2` });
+    return { ok: true, code: 'AWAITING_FURTHER_APPROVAL', added: 1 };
+  }
+  return close(who, 'APPROVED');
+}
+
+// The decision and the commit: one transaction in the database, one step here.
+function close(who, decision) {
+  const yes = decision === 'APPROVED';
+  run.decision = decision;
+  run.decidedBy = who;
+  run.ledger.push(
+    { event: 'HITL_RESOLVED', words: yes ? `${NAME[who]} approved, 2 of 2` : `${NAME[who]} rejected the run`, pair: true },
+    { event: 'COMMITTED', words: yes ? 'Run committed' : 'Closed as rolled back', status: yes ? 'SUCCESS' : 'ROLLED_BACK' });
+  return { ok: true, code: 'OK', decision, added: 2 };
+}
+
+// None of these refusals adds to the run ledger. They go to a journal of their own,
+// at most 20 a minute for each account and then one line saying so.
+function refuse(who, action, code) {
+  const recent = run.journal.filter((j) => j.who === who && j.at > Date.now() - 60000);
+  const row = { who, action, code, at: Date.now() };
+  if (recent.filter((j) => j.code !== 'JOURNAL_SUPPRESSED').length < 20) run.journal.push(row);
+  else if (!recent.some((j) => j.code === 'JOURNAL_SUPPRESSED')) run.journal.push({ ...row, code: 'JOURNAL_SUPPRESSED' });
+  run.refused.add(who);
+  return { ok: false, code, added: 0 };
+}
+
+// ---------------------------------------------------------------- the words
+const HTTP = { SOD_SELF_APPROVAL: 403, ALREADY_APPROVED: 409, ALREADY_DECIDED: 410, AWAITING_FURTHER_APPROVAL: 200, OK: 200 };
+const other = (who) => NAME[APPROVERS.find((p) => p !== who)];
+const waitingFor = () => run.approvals.length ? `It still needs ${other(run.approvals[0])}.` : 'Now pick Sarah or Marcus.';
+
+function words(who, action, result) {
+  const me = NAME[who], rows = run.ledger.length;
+  switch (result.code) {
+    case 'SOD_SELF_APPROVAL': return {
+      verdict: 'Refused', bad: true,
+      title: action === 'approve' ? 'You can’t approve your own run.' : 'You can’t reject your own run.',
+      body: `Segregation of duties: the account that starts a run can’t decide it. Aisha may approve other people’s runs, not this one. The ledger stays at ${rows} rows.`,
+      next: waitingFor() };
+    case 'AWAITING_FURTHER_APPROVAL': return {
+      verdict: 'Recorded, 1 of 2',
+      title: 'One approval is not enough.',
+      body: `${me}’s approval is in the ledger as row ${rows}. The run stays held until a different account approves it too, or either one rejects it.`,
+      next: `Press Approve again as ${me}, or pick ${other(who)}.` };
+    case 'ALREADY_APPROVED': return {
+      verdict: 'Refused', bad: true,
+      title: `${me} has already approved.`,
+      body: `One account counts once, so the run ledger stays at ${rows} rows. ${me} could still reject the run.`,
+      next: `The second approval has to come from ${other(who)}.` };
+    case 'ALREADY_DECIDED': {
+      const how = run.decision === 'APPROVED'
+        ? `${run.approvals.map((p) => NAME[p]).join(' and ')} approved it`
+        : `${NAME[run.decidedBy]} rejected it`;
+      return {
+        verdict: 'Refused', bad: true,
+        title: 'This run is already decided.',
+        body: `${how}. A run is decided once, so nobody can approve or reject it now.`,
+        next: 'Press Reset to try another way.' };
+    }
+  }
+  if (result.decision === 'APPROVED') return {
+    verdict: 'Approved, 2 of 2',
+    title: 'Approved and committed.',
+    body: 'Two accounts approved, neither of them Aisha. The run is closed with both failures on record. No coins moved: SOL is still 460,000\u00a0short.',
+    next: 'Press Reset and try Reject.' };
+  const first = run.approvals[0];
+  const kept = first ? ` ${first === who ? `${me}’s earlier` : `${NAME[first]}’s`} approval stays in the ledger.` : '';
+  return {
+    verdict: 'Rejected', bad: true,
+    title: 'One rejection is enough.',
+    body: `The run is closed and marked rolled back. To go on, someone has to start a new run. The agent changes no balances, so there was nothing to undo.${kept}`,
+    next: 'Press Reset to try another way.' };
+}
+
+// The lines of SQL that gave each answer: first in words, then quoted from the repo.
+const REPO = 'https://github.com/RZ-Logic/finagent-os/blob/main/supabase/migrations/20261107_0019_dual_approval_rpcs.sql';
+const SQL = {
+  SOD_SELF_APPROVAL: [361, 363, 'If the account deciding is the account that started the run, refuse.',
+`IF v_uid = v_req.agent_invoker_id THEN
+  RETURN fao_private.refuse(c_entry, 'hitl_queue', v_key, v_attempt, 'SOD_SELF_APPROVAL');
+END IF;`],
+  AWAITING_FURTHER_APPROVAL: [453, 457, 'If fewer accounts than needed have approved, record this approval and stop there.',
+`IF cardinality(v_counted) < v_req.enforced_approvals THEN
+  -- Partial approval: recorded, nothing decided, gated or committed.
+  PERFORM fao_private.append_event(
+    v_req.correlation_id,
+    'HITL_APPROVAL_RECORDED',`],
+  ALREADY_APPROVED: [426, 434, 'If this account has already approved and more approvals are needed, refuse.',
+`ELSIF v_has_row THEN
+...
+  IF cardinality(v_counted) < v_req.enforced_approvals THEN
+    RETURN fao_private.refuse(c_entry, 'hitl_queue', v_key, v_attempt, 'ALREADY_APPROVED');
+  END IF;`],
+  ALREADY_DECIDED: [345, 347, 'If the run is already approved or rejected, refuse.',
+`IF v_req.decision IN ('APPROVED'::public.hitl_decision, 'REJECTED'::public.hitl_decision) THEN
+  RETURN fao_private.refuse(c_entry, 'hitl_queue', v_key, v_attempt, 'ALREADY_DECIDED');
+END IF;`],
+  APPROVED: [521, 673, 'Write the decision and, if the last checks pass, the commit, in the same transaction.',
+`PERFORM fao_private.append_event(
+  v_req.correlation_id,
+  'HITL_RESOLVED',
+...
+v_ledger := fao_private.append_event(
+  v_req.correlation_id,
+  'COMMITTED',`],
+  REJECTED: [422, 425, 'One rejection by an eligible approver closes the run, whatever approvals it has.',
+`IF v_decision = 'REJECTED'::public.hitl_decision THEN
+  -- DA-2: one eligible rejection closes the request at once, whatever
+  -- approvals exist, the caller's own included.
+  v_approvers := ARRAY[v_uid];`],
+};
+
+// ---------------------------------------------------------------- the page
+const board = $('board'), still = matchMedia('(prefers-reduced-motion: reduce)');
+const picked = () => document.querySelector('input[name=who]:checked').value;
+const code = (s) => s.replace(/_/g, '_<wbr>');
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const ICON = {
+  no: '<path d="M4,4 L12,12 M12,4 L4,12"/>',
+  half: '<path d="M2,8 A6,6 0 0 1 14,8"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/>',
+  yes: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/>',
+};
+
+// What an account has done so far: its state, a label, small print, and whether it shows in red.
+function standing(who) {
+  const nth = run.approvals.indexOf(who);
+  if (run.decision === 'REJECTED' && run.decidedBy === who) return ['rejected', 'Rejected', '', true];
+  if (nth >= 0) return ['approved', 'Approved', `${nth + 1} of 2`, false];
+  if (run.refused.has(who)) return ['refused', 'Refused', '', true];
+  return ['idle', '', '', false];
+}
+
+// Draws everything from the state of the run. `last` is the press that led here, if any.
+function show(last) {
+  showCheckpoint();
+  showAccounts(last);
+  showAnswer(last);
+  showRule(last);
+  showLedger(last);
+  showRefusals(last);
+  wires(last);
+}
+
+function showCheckpoint() {
+  const n = run.approvals.length;
+  board.className = `board ${run.decision ? run.decision.toLowerCase() : 'held'}`;
+  $('state').innerHTML = run.decision === 'REJECTED'
+    ? '<b>Rejected</b> run closed'
+    : `<b>${run.decision ? 'Committed' : 'Held'}</b> ${n} of 2<span class="more"> approvals</span>`;
+  document.querySelectorAll('.half').forEach((el, i) => el.classList.toggle('on', i < n));
+  // once the run is closed, Reset is the button to press
+  $('approve').className = run.decision ? '' : 'solid';
+  $('reset').className = run.decision ? 'solid' : 'quiet';
+}
+
+function showAccounts(last) {
+  for (const who of Object.keys(NAME)) {
+    const [, label, small, bad] = standing(who), el = $(`s-${who}`);
+    const html = label && `<b>${label}</b>${small && ` <span>${small}</span>`}`;
+    if (el.innerHTML !== html) el.innerHTML = html;
+    el.className = `stand${bad ? ' bad' : ''}${last && last.who === who ? ' new' : ''}`;
+  }
+}
+
+function showAnswer(last) {
+  const me = picked();
+  $('idle').hidden = !!last;
+  $('signed-in').textContent = `You are signed in as ${NAME[me]}, who ${me === STARTED_BY ? 'started' : 'did not start'} this run.`;
+  $('answer').dataset.code = last ? last.result.code : '';
+  if (!last) return;
+  const say = words(last.who, last.action, last.result);
+  const icon = say.bad ? ICON.no : run.decision ? ICON.yes : ICON.half;
+  $('answer').innerHTML = `<div class="new${say.bad ? ' bad' : ''}">`
+    + `<p class="verdict"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg>${say.verdict}</p>`
+    + `<h2>${say.title}</h2><p class="body">${say.body}</p><p class="next">${say.next}</p>`
+    + `<p class="code">System code: ${HTTP[last.result.code]} ${last.result.code}</p></div>`;
+}
+
+function showRule(last) {
+  $('rule').classList.toggle('off', !last);
+  if (!last) { $('rule').open = false; return; }
+  const [from, to, plain, sql] = SQL[last.result.decision || last.result.code];
+  // each line carries its own indent, so it still reads as code when it wraps
+  const lines = sql.split('\n').map((l) => `<span style="--in:${l.search(/\S/)}">${esc(l.trim())}</span>`);
+  $('rule-body').innerHTML = `<p>${plain}</p><pre><code>${lines.join('')}</code></pre>`
+    + `<p><a href="${REPO}#L${from}-L${to}">Lines ${from} to ${to} on GitHub</a></p>`;
+}
+
+function showLedger(last) {
+  const rows = run.ledger, total = rows.length, added = last ? last.result.added : 0;
+  const items = rows.map((r, i) => {
+    const late = i >= HELD.length, isNew = i >= total - added;
+    const mark = [r.hot && 'hot', late && 'late', r.pair && 'pair', isNew && 'new'].filter(Boolean).join(' ');
+    const status = r.status === 'ROLLED_BACK' ? ' · <span class="whole">ROLLED_BACK</span>' : '';
+    return `<li class="${mark}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="w">${r.words}</span>`
+      + `<span class="c">${code(r.event)}${status}</span></li>`;
+  });
+  if (!run.decision) {
+    const need = run.approvals.length ? 'one more approval' : 'two approvals';
+    items.push(`<li class="open" aria-hidden="true"><span class="n">${total + 1}</span><span class="w">waiting for ${need}</span></li>`);
+  }
+  $('rows').innerHTML = items.join('');
+  $('count').textContent = `${total} rows`;
+  $('ledger-note').textContent = run.decision
+    ? `Rows ${total - 1} and ${total} are written in one database transaction, so a crash can’t save one without the other.`
+    : 'Rows are only ever added. No user account can edit or delete one; whoever controls the database could.';
+}
+
+function showRefusals(last) {
+  const all = run.journal, tail = all.slice(-4), earlier = all.length - tail.length;
+  $('try-count').textContent = all.length ? `${all.length} ${all.length === 1 ? 'row' : 'rows'}` : '';
+  const items = tail.map((j, i) => {
+    const isNew = last && !last.result.ok && i === tail.length - 1;
+    const what = j.code === 'JOURNAL_SUPPRESSED' ? `${NAME[j.who]}: too many this minute` : `${NAME[j.who]} tried to ${j.action}`;
+    return `<li class="${isNew ? 'new' : ''}"><span>${what}</span><span class="c">${code(j.code)}</span></li>`;
+  });
+  if (earlier) items.push(`<li class="none">and ${earlier} earlier</li>`);
+  if (!all.length) items.push('<li class="none">None yet. Refusals on this page go here, never into the run ledger.</li>');
+  $('tries').innerHTML = items.join('');
+}
+
+// Lines from the two failed coins to the checkpoint, and from there to each account.
+const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+let drawn = '';
+function wires(last, resized) {
+  const frame = board.getBoundingClientRect(), rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+  const f = (v) => Math.round(v * 10) / 10;
+  const line = (d, color, width, more) => `<path d="${d}" stroke="var(--${color})" stroke-width="${width}" ${more || ''}/>`;
+  // a point on an element: part of the way across, half way down
+  const spot = (el, across) => {
+    const r = el.getBoundingClientRect();
+    return [r.left - frame.left + r.width * across, r.top - frame.top + r.height / 2];
+  };
+  const curve = ([x1, y1], [x2, y2]) => {
+    const mid = f((x1 + x2) / 2);
+    return `M${f(x1)},${f(y1)} C${mid},${f(y1)} ${mid},${f(y2)} ${f(x2)},${f(y2)}`;
+  };
+  const [gx, gy] = spot($('mark'), .5), ring = 13 * rem, clear = 27 * rem;
+  const coins = [...document.querySelectorAll('.escalated .node')], glyphs = [...document.querySelectorAll('.glyph')];
+
+  // a resize that moved nothing must not draw again: that would replay the movement
+  const now = [[gx, gy], ...[...coins, ...glyphs].map((el) => spot(el, 1))].flat().map(f).join();
+  if (resized && now === drawn) return;
+  drawn = now;
+
+  let out = '';
+  for (const el of coins) {
+    const from = spot(el, 1), beside = from[0] < gx - 60 * rem; // on a phone the table is below the card
+    if (beside) out += line(`${curve(from, [gx - clear, gy])} H${f(gx - ring)}`, 'ember', 1.3, 'stroke-opacity=".8"');
+  }
+  Object.keys(NAME).forEach((who, i) => {
+    const d = `${curve(spot(glyphs[i], .1), [gx + clear, gy])} H${f(gx + ring)}`;
+    const state = standing(who)[0], mine = last && last.who === who, ok = mine && last.result.ok;
+    probe.setAttribute('d', d);
+    const length = probe.getTotalLength();
+    if (state === 'refused') {
+      const { x, y } = probe.getPointAtLength(length * .46), a = 4.4 * rem;
+      const cross = `M${f(x - a)},${f(y - a)} L${f(x + a)},${f(y + a)} M${f(x + a)},${f(y - a)} L${f(x - a)},${f(y + a)}`;
+      out += `<g class="${mine ? 'hit' : ''}">${line(d, 'ember', 1.5, 'stroke-dasharray="3 4.5"')}`
+        + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(9 * rem)}" fill="var(--surface)"/>${line(cross, 'ember', 1.9)}</g>`;
+    } else {
+      out += line(d, 'text', 1.3, 'stroke-opacity=".2"');
+      if (state !== 'idle') out += line(d, state === 'approved' ? 'text' : 'ember', 1.7, `class="${ok ? 'draw' : ''}" pathLength="1"`);
+    }
+    if (mine && !ok && !still.matches) out += line(d, 'ember', 2.6, `class="pulse" style="--end:${f(3016 - length * .42)}px"`);
+  });
+  $('wires').innerHTML = out;
+}
+
+function press(action) {
+  const who = picked(), result = decide(who, action);
+  show({ who, action, result });
+  $('answer').scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' });
+}
+function reset(byHand) {
+  run = fresh();
+  document.querySelector('input[value=aisha]').checked = true;
+  $('answer').innerHTML = byHand ? '<p class="sr">Reset. The run is held again, 0 of 2 approvals. You are signed in as Aisha.</p>' : '';
+  show();
+}
+
+$('approve').addEventListener('click', () => press('approve'));
+$('reject').addEventListener('click', () => press('reject'));
+$('reset').addEventListener('click', () => reset(true));
+document.querySelectorAll('input[name=who]').forEach((el) => el.addEventListener('change', () => { if (!$('answer').dataset.code) show(); }));
+reset();
+new ResizeObserver(() => wires(null, true)).observe(board);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+# Tests the playable approval page in approval-demo/ in three browser engines,
+# then publishes it on GitHub Pages: https://rz-logic.github.io/finagent-os/
+# Two files are published, index.html and share.png. No secrets are used.
+# Actions are pinned to full commit SHAs (tag in the trailing comment).
+# Pages has to be on, with GitHub Actions as its source, before the first
+# publish: Settings, Pages.
+#
+# Control evidence: the tests compare the page with fao_hitl_decide as
+# committed in supabase/migrations (FAO-GOV-004). A change to those rules that
+# the page does not follow fails here, and the page is not published again.
+# The paths below are the files that the tests read.
+name: approval-demo
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - approval-demo/**
+      - supabase/migrations/**
+      - supabase/seeds/**
+      - supabase/tests/_helpers/**
+      - workflows/fao_reserve_recon_v1.json
+      - README.md
+      - docs/**
+      - .github/workflows/approval-demo.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time for each branch, and a publish is never cut off half way.
+concurrency:
+  group: approval-demo-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: test (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      TEST_BROWSER: ${{ matrix.browser }}
+    defaults:
+      run:
+        working-directory: approval-demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23.4"
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps "$TEST_BROWSER"
+      - run: npm test
+
+  # The upload and the publishing are two jobs. In one job, GitHub sometimes
+  # does not find the upload yet, and running it again cannot repair that
+  # (https://github.com/actions/deploy-pages/issues/451).
+  package:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.repository == 'RZ-Logic/finagent-os'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Take the two published files and nothing else
+        run: |
+          mkdir site
+          cp approval-demo/index.html approval-demo/share.png site/
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

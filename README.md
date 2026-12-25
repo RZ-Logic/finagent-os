@@ -1,4 +1,9 @@
 <p align="center">
+  <a href="https://rz-logic.github.io/finagent-os/"><strong>▶ Demo: try to approve your own work</strong></a><br/>
+  <sub>A simulation in your browser, on sample data. No sign-in.</sub>
+</p>
+
+<p align="center">
   <img src="assets/banner.svg" alt="FinAgent OS: Governance-first AI agent platform for SOX-regulated crypto finance" width="100%"/>
 </p>
 
@@ -104,14 +109,14 @@ On the live stack, one CRITICAL review run of the flagship writes 13 ledger rows
 │                                by the database; asset scope declared by  │
 │                                the workflow, frozen by the database      │
 │       │                                                                  │
+│       ├─ ASSET_RECONCILED   ← ADA: negative ledger, REQUIRE_HUMAN/CRIT   │
 │       ├─ ASSET_RECONCILED   ← BTC: ratio 1.003, BELOW_BAND_LOWER,        │
 │       │                       ALLOW_WITH_OBLIGATIONS                     │
 │       ├─ ASSET_RECONCILED   ← ETH: ratio 1.013, IN_BAND, ALLOW           │
+│       ├─ ASSET_RECONCILED   ← SOL: under-reserved, REQUIRE_HUMAN/CRIT    │
 │       ├─ ASSET_RECONCILED   ← USDC: clean baseline, ALLOW                │
 │       ├─ ASSET_RECONCILED   ← USDT: surplus in band, IN_BAND, ALLOW      │
-│       ├─ ASSET_RECONCILED   ← SOL: under-reserved, REQUIRE_HUMAN/CRIT    │
-│       ├─ ASSET_RECONCILED   ← XRP: ratio 1.006, IN_BAND, ALLOW           │
-│       └─ ASSET_RECONCILED   ← ADA: negative ledger, REQUIRE_HUMAN/CRIT   │
+│       └─ ASSET_RECONCILED   ← XRP: ratio 1.006, IN_BAND, ALLOW           │
 │                                                                          │
 │     HITL_REQUESTED          ← rollup in SQL (worst asset) → CRITICAL     │
 │                                request, 2 approvals enforced, opened in  │
@@ -197,7 +202,7 @@ For a reviewer with limited time, here's the recommended path:
 1. **[`SOX-MAPPING.md`](./SOX-MAPPING.md)**: start with the *Where-is-the-AI* table. ~90 seconds. Tells you the architecture's stance on AI authority.
 2. **[The MCP self-audit transcript](https://claude.ai/share/5f0eb294-e658-42b5-a876-8164a0049960)**: ~5 minutes. Claude Opus interrogating the audit trail and red-teaming the surface.
 3. **[ADR-0001](docs/adr/0001-dual-approval-not-yet-enforced.md)**: the dual-approval gap that surfaced during the audit, and **[ADR-0004](docs/adr/0004-dual-approval-enforced.md)**, how it is now enforced. ~4 minutes.
-4. **[`supabase/migrations/0013_guards_and_policies.sql`](supabase/migrations/20261107_0013_guards_and_policies.sql)** + **[`0015_hitl_rpcs.sql`](supabase/migrations/20261107_0015_hitl_rpcs.sql)**: the guard triggers and the decision function (`fao_hitl_decide`). ~10 minutes. Read the code that enforces SoD, immutable decisions and one-transaction resolution. The v1 triggers stay in [`0004`](supabase/migrations/20260420_0004_shadow_ledger.sql) (append-only, still in use) and [`0005b`](supabase/migrations/20260420_0005b_hitl_queue_sod_trigger.sql) (SoD, dropped by 0013).
+4. **[`supabase/migrations/0013_guards_and_policies.sql`](supabase/migrations/20261107_0013_guards_and_policies.sql)** + **[`0019_dual_approval_rpcs.sql`](supabase/migrations/20261107_0019_dual_approval_rpcs.sql)**: the guard triggers and the decision function (`fao_hitl_decide`; its first version is in [`0015`](supabase/migrations/20261107_0015_hitl_rpcs.sql)). ~10 minutes. Read the code that enforces SoD, immutable decisions and one-transaction resolution. The v1 triggers stay in [`0004`](supabase/migrations/20260420_0004_shadow_ledger.sql) (append-only, still in use) and [`0005b`](supabase/migrations/20260420_0005b_hitl_queue_sod_trigger.sql) (SoD, dropped by 0013).
 5. **[`workflows/fao_reserve_recon_v1.json`](workflows/fao_reserve_recon_v1.json)**: the flagship's policy decision matrix. The relevant code is in the *Per-Asset Reconcile* node's `jsCode` block. [`workflows/README.md`](workflows/README.md) walks through the run flow.
 
 Total: ~25 minutes for a read of how the platform works and what's shipped vs. roadmap.

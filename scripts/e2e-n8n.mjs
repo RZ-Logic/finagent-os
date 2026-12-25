@@ -235,7 +235,8 @@ async function up() {
   if (/Skipped workflow|Skipping credential|could not be imported/i.test(imp.out)) importProblems.push('import skipped items');
   const published = (imp.out.match(/Publishing workflow with ID: /g) || []).length;
   if (published !== ids.length) importProblems.push(`published ${published} of ${ids.length}`);
-  if (/An error occurred|Error updating database|^Error/im.test(imp.out)) importProblems.push('error text in the import log');
+  // "Error tracking disabled ..." is only n8n's notice that its release is more than 6 weeks old.
+  if (/An error occurred|Error updating database|^Error(?! tracking disabled)/im.test(imp.out)) importProblems.push('error text in the import log');
   if (importProblems.length) throw new Error(`n8n import/publish problems: ${importProblems.join('; ')} (see .local/e2e/import.log)`);
   log(`import and publish done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 
